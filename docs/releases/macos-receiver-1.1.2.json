@@ -1,0 +1,20 @@
+{
+  "version": "1.1.2",
+  "build": "7",
+  "platform": "macos",
+  "architecture": [
+    "arm64",
+    "x86_64"
+  ],
+  "filename": "Thumble-Receiver-1.1.2.dmg",
+  "bytes": 2728730,
+  "sha256": "ba8b670c0ff61ab6a50d3bf1164980ae5a7e5adfaf3dfc56fa4272a818cad27a",
+  "url": "https://thumble.io/downloads/Thumble-Receiver-1.1.2.dmg",
+  "source": "main (f1ab445) with popover fix and version bump",
+  "change": "Keeps the menu bar popover closed after a click outside it instead of reopening it and taking focus.",
+  "notarization": {
+    "app": "9eec032f-ec58-4abd-a6a8-caadaa3db6f8",
+    "dmg": "797f57e2-a806-4d7b-8187-ca0c7ae2bff6"
+  },
+  "status": "published"
+}

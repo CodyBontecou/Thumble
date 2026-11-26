@@ -148,8 +148,12 @@ import SwiftUI
     /// AppKit grows a shown popover upward from its bottom edge, which pushes the
     /// header past the menu bar when a state change adds rows. Re-anchor it under the icon.
     private var lastPopoverHeight: CGFloat = 0
+    /// True from the moment AppKit starts closing the popover (e.g. a click outside it)
+    /// until it is shown again. `isShown` stays true during the close animation, so
+    /// re-anchoring then would call `show` and reopen it, stealing focus.
+    private var popoverClosing = false
     private func reanchorPopover() {
-        guard popover.isShown, let button = statusItem.button, let view = popover.contentViewController?.view else { return }
+        guard popover.isShown, !popoverClosing, let button = statusItem.button, let view = popover.contentViewController?.view else { return }
         let height = view.fittingSize.height
         let barBottom = button.window?.frame.minY ?? .greatestFiniteMagnitude
         let poking = (view.window?.frame.maxY ?? 0) > barBottom + 1
@@ -162,6 +166,8 @@ import SwiftUI
         // The status item is laid out on the next run-loop pass.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.showPopover() }
     }
+    func popoverWillShow(_ notification: Notification) { popoverClosing = false }
+    func popoverWillClose(_ notification: Notification) { popoverClosing = true }
     func popoverDidClose(_ notification: Notification) { model.showCodeWhileWaiting = false }
     @objc private func openSettings(_ sender: Any?) {
         popover.performClose(nil)
