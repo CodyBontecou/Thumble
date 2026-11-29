@@ -134,12 +134,16 @@ jobs:
           sdkmanager 'system-images;android-36;google_apis;x86_64' 'platform-tools' 'emulator'
           echo no | avdmanager create avd --force --name thumble-release-qa --package 'system-images;android-36;google_apis;x86_64' --device pixel_7
           "$ANDROID_HOME/emulator/emulator" -list-avds | tee /dev/stderr | grep -qx thumble-release-qa
+          # Argent starts `emulator` by name; put the SDK copy on PATH and prove it runs.
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/emulator/emulator" -version | head -1
+          "$ANDROID_HOME/emulator/emulator" -accel-check || true
       - name: Boot Android with Argent
         run: |
           npm install --global @swmansion/argent@0.32.0
           argent server start --detach
           argent run list-devices --args '{}' --json
-          argent run boot-device --args '{"avdName":"thumble-release-qa"}' --json
+          argent run boot-device --args '{"avdName":"thumble-release-qa"}' --json || { tail -n 80 ~/.argent/tool-server.log; exit 1; }
       - name: Build Release and prove two clean-install launches
         run: npm run mobile:smoke:android -- --output build/android-ci
       - name: Preserve Android launch evidence
