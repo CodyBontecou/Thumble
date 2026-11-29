@@ -3,6 +3,11 @@ set -euo pipefail
 umask 077
 task_keychain_args=()
 if [[ -n "${THUMBLE_SIGNING_KEYCHAIN:-}" ]]; then task_keychain_args=(--keychain "$THUMBLE_SIGNING_KEYCHAIN"); fi
+# Unlock the signing keychain from its password file so codesign never shows a password prompt.
+task_keychain_password="${THUMBLE_SIGNING_KEYCHAIN_PASSWORD_FILE:-$(dirname "${THUMBLE_SIGNING_KEYCHAIN:-.}")/thumble-release-password}"
+if [[ -n "${THUMBLE_SIGNING_KEYCHAIN:-}" && -r "$task_keychain_password" ]]; then
+  security unlock-keychain -p "$(tr -d '\n' < "$task_keychain_password")" "$THUMBLE_SIGNING_KEYCHAIN"
+fi
 task_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ $# -lt 2 || $# -gt 3 || ( $# == 3 && "$3" != '--testflight' && "$3" != '--local-testing' ) ]]; then echo 'Usage: bash tools/build-macos-receiver.sh PROFILE_PATH SIGNING_IDENTITY [--testflight|--local-testing]' >&2; exit 2; fi
 task_mode="${3:-production}"
