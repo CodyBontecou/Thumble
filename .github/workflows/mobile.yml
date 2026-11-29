@@ -126,8 +126,14 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Prepare Android test image
         run: |
+          # avdmanager and the emulator can default to different AVD folders; pin one
+          # for this step and every later step (Argent lists AVDs through the emulator).
+          echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           sdkmanager 'system-images;android-36;google_apis;x86_64' 'platform-tools' 'emulator'
           echo no | avdmanager create avd --force --name thumble-release-qa --package 'system-images;android-36;google_apis;x86_64' --device pixel_7
+          "$ANDROID_HOME/emulator/emulator" -list-avds | tee /dev/stderr | grep -qx thumble-release-qa
       - name: Boot Android with Argent
         run: |
           npm install --global @swmansion/argent@0.32.0
