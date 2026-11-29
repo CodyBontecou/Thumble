@@ -103,6 +103,9 @@ jobs:
       EXPO_NO_TELEMETRY: '1'
       # Headless runner: the emulator's Qt UI must not look for a display.
       QT_QPA_PLATFORM: offscreen
+      # No GPU on the runner: Argent's emulator launch crashed (SIGSEGV) with a host GPU
+      # mode, while software rendering boots.
+      ARGENT_EMULATOR_GPU_MODE: swiftshader_indirect
     steps:
       - uses: actions/checkout@v4
         with:
@@ -142,6 +145,7 @@ jobs:
           # Argent warns below 4 GB: system_server can restart under load.
           sed -i 's/^hw.ramSize=.*/hw.ramSize=4096/' "$ANDROID_AVD_HOME/thumble-release-qa.avd/config.ini"
           grep -q '^hw.ramSize=' "$ANDROID_AVD_HOME/thumble-release-qa.avd/config.ini" || echo 'hw.ramSize=4096' >> "$ANDROID_AVD_HOME/thumble-release-qa.avd/config.ini"
+          sed -i 's/^vm.heapSize=.*/vm.heapSize=512/' "$ANDROID_AVD_HOME/thumble-release-qa.avd/config.ini"
           # Argent starts `emulator` by name; put the SDK copy on PATH and prove it runs.
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
           "$ANDROID_HOME/emulator/emulator" -version | head -1
