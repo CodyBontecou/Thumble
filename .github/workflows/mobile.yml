@@ -106,6 +106,8 @@ jobs:
       # No GPU on the runner: Argent's emulator launch crashed (SIGSEGV) with a host GPU
       # mode, while software rendering boots.
       ARGENT_EMULATOR_GPU_MODE: swiftshader_indirect
+      # Argent adds -no-window only when asked; without it the emulator crashes headless.
+      ARGENT_EMULATOR_NO_WINDOW: '1'
     steps:
       - uses: actions/checkout@v4
         with:
