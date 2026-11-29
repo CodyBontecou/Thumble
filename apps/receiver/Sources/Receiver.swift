@@ -1,6 +1,17 @@
 import Foundation
 import Network
+import os
 import Security
+
+/// Connection diagnostics in the unified log. Read them with:
+/// `log show --last 1h --predicate 'subsystem == "com.thumble.receiver" && category == "connection"'`
+/// Remote LAN addresses are public; phone IDs and credentials are never logged.
+private let connectionLog = Logger(subsystem: "com.thumble.receiver", category: "connection")
+private func logEndpoint(_ endpoint: NWEndpoint?) -> String {
+    guard let endpoint else { return "unknown" }
+    if case .hostPort(let host, let port) = endpoint { return "\(host):\(port)" }
+    return "\(endpoint)"
+}
 
 // All mutable transport/HID state is confined to this serial queue, independent of AppKit.
 final class Receiver {
@@ -151,11 +162,14 @@ final class Receiver {
     // Called on the receiver queue by the listener's state callback.
     func handleListenerState(_ phase: NWListener.State, port: UInt16?) {
         if case .ready = phase, let port {
+            connectionLog.notice("Listener ready on \(localIPv4() ?? ProcessInfo.processInfo.hostName, privacy: .public):\(port, privacy: .public)")
             do { try secrets.save(Data(String(port).utf8), account: "listener-port") }
-            catch { listener?.cancel(); status("Could not save receiver port · restart to retry"); return }
+            catch { connectionLog.error("Could not save listener port \(port, privacy: .public): \(error.localizedDescription, privacy: .public)"); listener?.cancel(); status("Could not save receiver port · restart to retry"); return }
             self.port = port; newInvitation(); status("Ready · scan to connect")
         }
+        if case .waiting(let error) = phase { connectionLog.error("Listener waiting: \(error.localizedDescription, privacy: .public)") }
         if case .failed(let error) = phase {
+            connectionLog.error("Listener failed on port \(port ?? 0, privacy: .public): \(error.localizedDescription, privacy: .public)\(self.usingSavedPort ? " · retrying on a new port" : "", privacy: .public)")
             // Another app may hold the saved port. Remembered phones must pair again
             // on the new port, but the receiver itself stays usable.
             if usingSavedPort, let failed = listener {
@@ -207,13 +221,24 @@ final class Receiver {
         onInvitation?(invitation)
     }
     private func accept(_ connection: NWConnection) {
-        guard clients.count < 4 else { connection.cancel(); return }
+        let remote = logEndpoint(connection.endpoint)
+        guard clients.count < 4 else { connectionLog.error("Rejected \(remote, privacy: .public): \(self.clients.count, privacy: .public) connections already open"); connection.cancel(); return }
+        connectionLog.notice("Incoming connection from \(remote, privacy: .public)")
         let key = ObjectIdentifier(connection); clients[key] = connection
+        var secured = false
         connection.stateUpdateHandler = { [weak self, weak connection] phase in
             guard let self, let connection else { return }
             switch phase {
-            case .ready: self.receive(connection)
-            case .failed, .cancelled:
+            case .ready:
+                secured = true
+                connectionLog.notice("TLS and WebSocket ready with \(remote, privacy: .public)")
+                self.receive(connection)
+            case .waiting(let error):
+                connectionLog.error("Connection from \(remote, privacy: .public) waiting: \(error.localizedDescription, privacy: .public)")
+            case .failed(let error):
+                connectionLog.error("Connection from \(remote, privacy: .public) failed \(secured ? "after setup" : "during TLS/WebSocket handshake", privacy: .public): \(error.localizedDescription, privacy: .public)")
+                fallthrough
+            case .cancelled:
                 self.clients.removeValue(forKey: key)
                 if self.peer === connection { self.disconnect("Disconnected · controls released") }
             default: break
@@ -221,7 +246,9 @@ final class Receiver {
         }
         connection.start(queue: queue)
         queue.asyncAfter(deadline: .now() + 5) { [weak self, weak connection] in
-            guard let self, let connection, self.peer !== connection else { return }; connection.cancel()
+            guard let self, let connection, self.peer !== connection else { return }
+            if self.clients[key] != nil { connectionLog.error("Closed \(remote, privacy: .public): \(secured ? "no valid hello" : "handshake not finished", privacy: .public) within 5 s") }
+            connection.cancel()
         }
     }
     private func receive(_ connection: NWConnection) {
@@ -231,28 +258,46 @@ final class Receiver {
             guard error == nil, let data, data.count <= 65536,
                   let metadata = context?.protocolMetadata(definition: NWProtocolWebSocket.definition) as? NWProtocolWebSocket.Metadata,
                   metadata.opcode == .text,
-                  let message = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { connection.cancel(); return }
-            guard data.count <= 4096 || (self.peer === connection && ["profile-adopt", "profile-save", "bindings-copy"].contains(message["type"] as? String ?? "")) else { connection.cancel(); return }
+                  let message = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                if let error { connectionLog.error("Receive from \(logEndpoint(connection.endpoint), privacy: .public) failed: \(error.localizedDescription, privacy: .public)") }
+                else if data != nil { connectionLog.error("Closed \(logEndpoint(connection.endpoint), privacy: .public): unreadable or oversized message") }
+                connection.cancel(); return
+            }
+            guard data.count <= 4096 || (self.peer === connection && ["profile-adopt", "profile-save", "bindings-copy"].contains(message["type"] as? String ?? "")) else {
+                connectionLog.error("Closed \(logEndpoint(connection.endpoint), privacy: .public): \(data.count, privacy: .public)-byte message is too large")
+                connection.cancel(); return
+            }
             self.handle(message, connection: connection, receivedMs: receivedMs)
             if self.clients[ObjectIdentifier(connection)] != nil { self.receive(connection) }
         }
     }
     private func handle(_ message: [String: Any], connection: NWConnection, receivedMs: Double, udp: NWConnection? = nil) {
         if peer !== connection {
+            let remote = logEndpoint(connection.endpoint)
             guard udp == nil, message["type"] as? String == "hello", message["v"] as? Int == 3,
-                  let phoneID = message["phoneId"] as? String, UUID(uuidString: phoneID) != nil else { connection.cancel(); return }
+                  let phoneID = message["phoneId"] as? String, UUID(uuidString: phoneID) != nil else {
+                connectionLog.error("Rejected \(remote, privacy: .public): expected hello v3, got type=\(message["type"] as? String ?? "none", privacy: .public) v=\(message["v"] as? Int ?? -1, privacy: .public)")
+                connection.cancel(); return
+            }
             let resuming = (message["reconnectToken"] as? String).map { rememberedPhone.accepts(phoneID: phoneID, credential: $0) } ?? false
             let pairing = peer == nil && !token.isEmpty && Date().timeIntervalSince1970 <= expiry && message["token"] as? String == token
             guard resuming || pairing else {
                 // Tell a phone holding a stale reconnect credential to stop retrying and rescan.
-                if message["reconnectToken"] != nil { forget(connection) } else { connection.cancel() }
+                if message["reconnectToken"] != nil {
+                    connectionLog.error("Rejected \(remote, privacy: .public): reconnect credential not recognized · told phone to pair again")
+                    forget(connection)
+                } else {
+                    let reason = peer != nil ? "another phone is connected" : token.isEmpty ? "no pairing code is active" : Date().timeIntervalSince1970 > expiry ? "pairing code expired" : "pairing code does not match"
+                    connectionLog.error("Rejected QR pairing from \(remote, privacy: .public): \(reason, privacy: .public)")
+                    connection.cancel()
+                }
                 return
             }
             // Only the authenticated remembered phone may replace its lingering old socket.
             if resuming, peer != nil { disconnect("Reconnecting phone · controls released") }
             var reconnectToken: String?
             if pairing {
-                guard let credential = rememberedPhone.pair(phoneID) else { connection.cancel(); return }
+                guard let credential = rememberedPhone.pair(phoneID) else { connectionLog.error("Rejected \(remote, privacy: .public): could not save the remembered phone"); connection.cancel(); return }
                 reconnectToken = credential
             }
             token = "" // Consumed or superseded QR credentials never authorize reconnect.
@@ -265,6 +310,7 @@ final class Receiver {
             playRequested = false; accessRunning = false; accessStarting = false
             // Older phones still send demoUsed. The free demo is retired, so it is ignored.
             access.pair(phoneID: phoneID)
+            connectionLog.notice("Phone \(pairing ? "paired by QR" : "reconnected", privacy: .public) from \(remote, privacy: .public)")
             acknowledge(connection, type: "ready", sequence: -1, reconnectToken: reconnectToken)
             if activeProfile != nil { pushLayout() }
             if message["datagram"] as? Int == 1 && ProcessInfo.processInfo.environment["TAPPING_INPUT_TRANSPORT"] == "udp" { offerDatagram(connection) }
@@ -558,6 +604,7 @@ final class Receiver {
     }
     private func release() { apply(.neutral) }
     private func disconnect(_ reason: String) {
+        if let peer { connectionLog.notice("Phone \(logEndpoint(peer.endpoint), privacy: .public) disconnected: \(reason, privacy: .public)") }
         phoneViewport = nil
         pauseAccess()
         chatTask?.cancel(); chatTask = nil; chatBusy = false
