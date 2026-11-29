@@ -1,0 +1,33 @@
+# Thumble menu → Connect with the camera denied (iOS).
+# Prerequisites: app installed (dev client on Metro 8088 or a Release build), Welcome and
+# the tour already finished, phone not paired, no active plan.
+# Side effects: denies the Camera permission for com.thumble.ios (relaunches the app).
+# Verifies: the menu's connection tile offers Connect; with the camera denied, Pair shows
+# one camera message and an Open Settings action, and no false "Could not pair" status.
+version: 2
+requires:
+  platform: ios
+steps:
+  - echo: Launch Thumble (tour done, not paired, no plan). Expect the controller
+  - launch: com.thumble.ios
+  - await: { visible: { id: controller-menu }, timeout: 20000 }
+  - tool: settings-permissions
+    args:
+      action: deny
+      permission: camera
+      bundleId: com.thumble.ios
+  - echo: Camera denied; relaunch because the permission change terminates the app
+  - launch: com.thumble.ios
+  - await: { visible: { id: controller-menu }, timeout: 20000 }
+  - await: { idle: true }
+  - echo: On the controller. Open the Thumble menu; expect the connection tile to offer Connect
+  - tap: { id: controller-menu }
+  - await: { visible: { id: menu-connection } }
+  - await: { idle: true }
+  - assert: { text: { in: { id: menu-connection }, contains: Connect › } }
+  - echo: Tap the connection tile; expect Pair with Open Settings instead of Scan
+  - tap: { id: menu-connection }
+  - await: { visible: { id: pair-open-settings }, timeout: 10000 }
+  - await: { idle: true }
+  - assert: { visible: { text: Same Wi-Fi · encrypted connection } }
+  - assert: { visible: { text: Turn on Camera in Settings } }

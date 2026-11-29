@@ -43,3 +43,22 @@ export function validateLayout(profile, viewport) {
   }
   return { valid: errors.length === 0, errors, viewport: { width: viewport.width, height: viewport.height }, limits: layoutLimits };
 }
+
+const DPAD = new Set(['up', 'down', 'left', 'right']);
+/** A control's name as players see it, e.g. "Move stick" or "D-pad left". */
+export function layoutControlName(control) {
+  if (!control) return 'a control';
+  const label = control.customLabel ?? control.label ?? control.id;
+  if (control.customLabel) return label;
+  if (control.type === 'stick' && !/stick/i.test(label)) return `${label} stick`;
+  if (DPAD.has(control.id) && !/d-?pad/i.test(label)) return `D-pad ${label.toLowerCase()}`;
+  return label;
+}
+/** One validateLayout issue in player language; falls back to its message. */
+export function layoutIssueText(issue, profile) {
+  const [first, second] = issue.controls.map(id => profile.controls.find(control => control.id === id));
+  if (issue.code === 'overlapping_controls' && first && second) return `${layoutControlName(first)} overlaps ${layoutControlName(second)}. Move one so a press can’t hit both.`;
+  if (issue.code === 'target_too_small' && first) return `${layoutControlName(first)} is too small to hit reliably. Make it bigger.`;
+  if (issue.code === 'obscured_control' && first) return `${layoutControlName(first)} covers the ${/Chat/.test(issue.message) ? 'Chat' : 'Thumble menu'} button at the top. Move it down.`;
+  return issue.message;
+}

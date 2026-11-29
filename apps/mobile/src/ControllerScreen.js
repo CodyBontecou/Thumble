@@ -65,7 +65,7 @@ export function Control({ control, size, visuals, onAccessiblePress, profile, pr
         </View>
       ) : (
         <View style={[s.button, { width: (shoulder && !consolePort) || rectangular ? width : diameter, height: (shoulder && !consolePort) || rectangular ? height : diameter }, ((shoulder && !consolePort) || rectangular) && s.shoulder, dpad && !consolePort && s.dpad, consolePort && s.consolePortButton, pressed && s.active, face && pressed && !!control.color && { borderColor: control.color }, chatting && s.chatActive]}>
-          {consolePort ? <ControlArtwork key={`${display.icon ?? ''}:${display.label}`} label={display.label} icon={chatting ? undefined : display.icon} /> : <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.55} style={[s.buttonLabel, control.color && { color: control.color }, face && { fontSize: control.label.length > 3 ? 14 : 22 }, dpad && { fontSize: 22 }]}>{chatting || control.customLabel ? display.label : control.label === xboxProfile.controls.find(item => item.id === control.id)?.label ? (glyph[control.id] ?? control.label) : control.label}</Text>}
+          {consolePort ? <ControlArtwork key={`${display.icon ?? ''}:${display.label}`} label={display.label} icon={chatting ? undefined : display.icon} /> : <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.55} style={[s.buttonLabel, control.color && { color: control.color }, face && { fontSize: control.label.length > 3 ? 14 : 22 }, (dpad || (glyph[control.id] && !control.customLabel && control.label === xboxProfile.controls.find(item => item.id === control.id)?.label)) && { fontSize: 22 }]}>{chatting || control.customLabel ? display.label : control.label === xboxProfile.controls.find(item => item.id === control.id)?.label ? (glyph[control.id] ?? control.label) : control.label}</Text>}
           {consolePort && <Text style={[s.badge, control.color && { color: control.color }]}>{control.badge}</Text>}
         </View>
       )}
@@ -240,9 +240,10 @@ function Screen({ tour = false }) {
         {!hasChatControl && <Pressable accessibilityRole="button" accessibilityLabel={chat.state === 'listening' ? 'Stop dictation' : 'Chat'} onPress={chat.toggle} style={({ pressed }) => [s.chip, s.chatChip, pressed && s.pressed]}><Text style={s.chipText}>{chat.state === 'listening' ? 'Stop' : 'Chat'}</Text></Pressable>}
         <Pressable accessibilityRole="button" accessibilityLabel="Thumble menu" accessibilityValue={{ text: landscape ? 'Landscape' : 'Portrait' }} testID="controller-menu"
           onPress={() => { controller.releaseAll(); router.push('/controller-menu'); }}
-          style={({ pressed }) => [s.chip, s.menuChip, pressed && s.pressed]}><Text style={[s.chipText, { fontSize: 18 }]}>≡</Text></Pressable>
+          style={({ pressed }) => [s.chip, s.menuChip, pressed && s.pressed]}><Text numberOfLines={1} style={[s.chipText, { fontSize: 14 }]}>•••</Text></Pressable>
       </View>
-      <View style={[s.pillRow, { top: insets.top + (hasChatControl ? 8 : 50), left: insets.left, right: insets.right }]} pointerEvents="box-none">
+      {/* The tour draws its own connection lights; the pill returns for its linked spotlight. */}
+      <View style={[s.pillRow, { top: insets.top + (hasChatControl ? 8 : 50), left: insets.left, right: insets.right }, coach && landscape && focused && !connected && { opacity: 0 }]} pointerEvents={coach && landscape && focused && !connected ? 'none' : 'box-none'}>
         <Pressable accessibilityRole="button" testID="controller-connection"
           accessibilityLabel={connected ? `Computer connected${network.rtt != null ? `, ${network.rtt} millisecond round trip` : ''}` : connecting ? 'Connecting to computer' : 'Computer disconnected'}
           accessibilityHint={connected ? undefined : 'Scan your computer’s QR code to connect'} disabled={connected || connecting}
@@ -296,7 +297,7 @@ export const controllerStyles = StyleSheet.create({
   lamp: { width: 7, height: 7, borderRadius: 4 },
   pillText: { fontFamily: fonts.bodyBold, fontSize: 12, color: pad.text },
   chip: { minWidth: 44, height: 34, paddingHorizontal: 12, borderRadius: 17, borderCurve: 'continuous', backgroundColor: 'rgba(118,118,128,0.24)', alignItems: 'center', justifyContent: 'center' },
-  menuChip: { position: 'absolute', right: 0, width: 44 },
+  menuChip: { position: 'absolute', right: 0, width: 44, paddingHorizontal: 0 },
   chipText: { fontFamily: fonts.bodyBold, fontSize: 14, color: pad.text },
   pressed: { opacity: 0.6 },
   overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.72)', alignItems: 'center', justifyContent: 'center', padding: 16 },

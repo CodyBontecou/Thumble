@@ -355,15 +355,15 @@ export class Connection {
     return this.profileOperation('profile-adopt', { profile: checked, source: { ...source }, expectedActivationRevision });
   }
   bindingOperation(type, fields) {
-    if (this.view.phase !== 'connected') return Promise.reject(Error('Connect your Mac to edit World of Warcraft actions.'));
-    if (!this.phoneBindingsSupported) return Promise.reject(Error('Update your Mac receiver to edit World of Warcraft actions.'));
+    if (this.view.phase !== 'connected') return Promise.reject(Error('Connect your computer to edit World of Warcraft actions.'));
+    if (!this.phoneBindingsSupported) return Promise.reject(Error('Update Thumble Receiver on your computer to edit World of Warcraft actions.'));
     if (this.bindingRequest || this.profileRequest) return Promise.reject(Error('A controller request is already in progress.'));
     if (type === 'bindings-copy') this.pausePlay();
     const id = `bindings-${++this.profileSequence}`;
     return new Promise((resolve, reject) => {
       const timer = this.timers.setTimeout(() => this.finishBindingRequest(Error('Could not confirm the request. Refresh and try again.')), 10000);
       this.bindingRequest = { id, resolve, reject, timer };
-      if (!this.native.send(JSON.stringify({ type, id, ...fields, lease: this.lease }))) this.finishBindingRequest(Error('Could not reach your Mac.'));
+      if (!this.native.send(JSON.stringify({ type, id, ...fields, lease: this.lease }))) this.finishBindingRequest(Error('Could not reach your computer.'));
     });
   }
   finishBindingRequest(error, data = null) {
@@ -377,7 +377,7 @@ export class Connection {
   readBindings(offset = 0, snapshotId = undefined) { return this.bindingOperation('bindings-read', { offset, ...(snapshotId ? { snapshotId } : {}) }); }
   copyBindingPlan(plan) { return this.bindingOperation('bindings-copy', { plan }); }
   savePhoneProfile(profile, expectedActivationRevision, expectedProfileRevision = 0) {
-    if (!this.phoneProfileSaveSupported) return Promise.reject(Error('Update your Mac receiver to use edited layouts.'));
+    if (!this.phoneProfileSaveSupported) return Promise.reject(Error('Update Thumble Receiver on your computer to use edited layouts.'));
     const checked = assertProfile(profile);
     if (!/^phone-[a-f0-9]{32}$/.test(checked.id)) return Promise.reject(Error('Invalid edited layout ID.'));
     // An older receiver would accept the layout and then fail to press its keys.

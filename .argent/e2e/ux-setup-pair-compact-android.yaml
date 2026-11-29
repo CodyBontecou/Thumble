@@ -1,0 +1,23 @@
+# Setup → Pair keeps the compact heading (Android).
+# Prerequisites: a clean install of com.thumble.android (Release APK, or `adb shell pm clear
+# com.thumble.android`).
+# Side effects: marks Welcome as seen. Does not request the camera or pair.
+# Verifies: Pair opened from the setup screen shows a one-line instruction under
+# "Setup · step 1 of 3" instead of repeating setup's heading and install steps.
+version: 2
+requires:
+  platform: android
+steps:
+  - echo: Launch a clean Thumble install. Expect Welcome
+  - launch: com.thumble.android
+  - await: { visible: { id: welcome-start }, timeout: 20000 }
+  - await: { idle: true }
+  - echo: On Welcome. Check my setup, then Paste invite link; expect the compact Pair heading
+  - tap: { id: welcome-start }
+  - await: { visible: { id: setup-paste-link }, timeout: 10000 }
+  - await: { idle: true }
+  - tap: { id: setup-paste-link }
+  - await: { visible: { id: pair-link }, timeout: 10000 }
+  - await: { idle: true }
+  - assert: { visible: { text: Setup · step 1 of 3 } }
+  - assert: { visible: { text: Pair phone window } }

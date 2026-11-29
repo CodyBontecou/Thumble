@@ -542,7 +542,7 @@ test('transient input overload keeps the remembered computer', async () => {
 
 test('WoW binding requests negotiate support, match responses and release their request slot', async () => {
   const h = harness(); await h.connection.connect(invitation()); h.ready();
-  await assert.rejects(h.connection.readBindings(), /Update your Mac receiver/);
+  await assert.rejects(h.connection.readBindings(), /Update Thumble Receiver/);
   h.connection.phoneBindingsSupported = true;
   h.connection.profilesSupported = true;
   let complete = false;

@@ -1,0 +1,31 @@
+# Paywall controller preview opens full screen (Android).
+# Prerequisites: a clean install of com.thumble.android (Release APK, or `adb shell pm clear
+# com.thumble.android`).
+# Side effects: marks Welcome as seen and asks the store to restore purchases (no purchase).
+# Verifies: no chip sits on top of the paywall preview; tapping the preview or the
+# "Full screen" link beside its caption opens the full-screen preview, and ✕ closes it.
+version: 2
+requires:
+  platform: android
+steps:
+  - echo: Launch a clean Thumble install. Expect Welcome
+  - launch: com.thumble.android
+  - await: { visible: { id: welcome-restore }, timeout: 20000 }
+  - await: { idle: true }
+  - echo: Tap I already have a plan; expect the paywall
+  - tap: { id: welcome-restore }
+  - await: { visible: { id: paywall-full-screen }, timeout: 15000 }
+  - await: { idle: true }
+  - echo: On the paywall. Tap the controller preview itself; expect the full-screen preview
+  - tap: { id: paywall-preview }
+  - await: { visible: { text: Preview · tap a modifier }, timeout: 10000 }
+  - await: { idle: true }
+  - tap: { text: Close preview }
+  - await: { hidden: { text: Preview · tap a modifier }, timeout: 10000 }
+  - await: { visible: { id: paywall-full-screen }, timeout: 10000 }
+  - echo: Tap the Full screen link beside the caption; expect the preview again
+  - tap: { id: paywall-full-screen }
+  - await: { visible: { text: Preview · tap a modifier }, timeout: 10000 }
+  - await: { idle: true }
+  - tap: { text: Close preview }
+  - await: { visible: { id: paywall-full-screen }, timeout: 10000 }

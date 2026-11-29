@@ -82,7 +82,7 @@ export default function ConnectScreen() {
   const lights = <View style={{ gap: 8 }}>
     {lights3.map((light, index) => {
       const current = index === stage, on = done[index];
-      return <View key={light.title} accessible accessibilityLabel={`${light.title}: ${on ? light.done : light.wait}`} style={[ui.card, { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, ...(current ? {} : { boxShadow: 'none', transform: [{ translateX: 4 }, { translateY: 4 }] }), opacity: !on && !current ? 0.6 : 1 }]}>
+      return <View key={light.title} accessible accessibilityLabel={`${light.title}: ${on ? light.done : light.wait}`} style={[ui.card, { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, ...(current ? {} : { boxShadow: 'none' }), opacity: !on && !current ? 0.6 : 1 }]}>
         <Lamp state={on ? 'on' : current ? 'waiting' : 'off'} />
         <View style={{ flex: 1, gap: 1 }}><Text style={[ui.small, { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.text }]}>{light.title}</Text><Text style={ui.muted}>{on ? light.done : light.wait}</Text></View>
       </View>;
@@ -92,8 +92,8 @@ export default function ConnectScreen() {
     {stage === 0 && <>
       <Text style={ui.heading}>Scan the code on your computer</Text>
       <Text style={ui.muted}>Get Thumble Receiver from thumble.io, open it and choose Pair phone. Use the same Wi-Fi as this phone.</Text>
-      <Button onPress={() => router.push('/pair?setup=1&returnTo=connect&scan=1')}>Scan pairing code</Button>
-      <Button ghost compact onPress={() => router.push('/pair?setup=1&returnTo=connect')}>Paste invite link instead</Button>
+      <Button onPress={() => router.push('/pair?setup=1&returnTo=connect&scan=1')} testID="setup-scan">Scan pairing code</Button>
+      <Button ghost compact onPress={() => router.push('/pair?setup=1&returnTo=connect')} testID="setup-paste-link">Paste invite link instead</Button>
     </>}
     {stage === 1 && <>
       <Eyebrow>Waiting on your computer…</Eyebrow>
@@ -132,7 +132,7 @@ export default function ConnectScreen() {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 20 }}>
       <BackButton onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
       <Text style={[ui.label, { flex: 1 }]}>SETUP · STEP {Math.min(stage + 1, 3)} OF 3</Text>
-      <Button ghost compact onPress={later}>Later</Button>
+      <Button ghost compact onPress={later} testID="setup-later">Later</Button>
     </View>
     {landscape ? <View style={{ flex: 1, flexDirection: 'row', gap: 20, padding: 20, paddingTop: 10 }}>
       <View style={{ width: 290, gap: 10 }}><Text accessibilityRole="header" style={[ui.title, { fontSize: 28, lineHeight: 30 }]}>Three lights and you’re in.</Text>{lights}</View>

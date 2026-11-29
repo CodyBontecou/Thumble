@@ -31,6 +31,7 @@ export default function Paywall() {
   const [audience, setAudience] = useState('individual');
   const [choice, setChoice] = useState({ individual: 'yearly', family: 'yearly' });
   const [full, setFull] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [pageWidth, setPageWidth] = useState(0);
   /** @type {import('react').RefObject<any>} */
   const pager = useRef(null);
@@ -55,6 +56,8 @@ export default function Paywall() {
   }
   async function buy() {
     if (active) { leave(); return; }
+    // No price from the store yet: the main action asks the store again.
+    if (!option.available) { setRetrying(true); try { await purchases.refresh(); } finally { setRetrying(false); } return; }
     await purchases.buy(option.id);
     if (purchases.snapshot().status === 'active') leave();
   }
@@ -62,7 +65,7 @@ export default function Paywall() {
   const per = option.plan === 'yearly' ? '/year' : option.plan === 'weekly' ? '/week' : '';
   const lifetime = option.plan === 'lifetime';
   const priceLine = active ? 'Your plan is active.' : !option.available ? 'Store price unavailable' : lifetime ? `${option.price} once` : option.trial ? `${option.trialDays} days free, then ${option.price}${per}` : `${option.price}${per}`;
-  const cta = active ? 'Continue' : !option.available ? 'Plans unavailable' : lifetime ? `Buy Lifetime · ${option.price}` : option.trial ? 'Start free trial' : `Subscribe · ${option.price}${per}`;
+  const cta = active ? 'Continue' : !option.available ? 'Try again' : lifetime ? `Buy Lifetime · ${option.price}` : option.trial ? 'Start free trial' : `Subscribe · ${option.price}${per}`;
   const terms = active || !option.available ? '' : lifetime
     ? `Charged once today${ios ? ' to your Apple ID' : ' to your Google account'}. No subscription. Buying Lifetime does not cancel an existing subscription.`
     : `${option.trial ? `Free for ${option.trialDays} days, then ` : ''}${option.price}${per}, renewing until cancelled. ${ios ? 'Cancel at least 24 hours before the trial or period ends in App Store subscriptions. Charged to your Apple ID.' : 'Cancel anytime in Google Play before the trial or period ends. Charged to your Google account.'}${option.family ? ' Shared with up to 5 family members through Family Sharing.' : ''}`;
@@ -71,7 +74,10 @@ export default function Paywall() {
     <View key="controller" style={{ flex: 1, gap: 10 }}>
       <Text accessibilityRole="header" style={[ui.title, { fontSize: landscape ? 26 : 30, lineHeight: landscape ? 28 : 32 }]}>Your game, under your thumbs.</Text>
       <PreviewCard width={Math.min(landscape ? 440 : pageWidth || width - 40, 520)} onFull={() => setFull(true)} />
-      <Text style={ui.body}>Label any button, hold a bumper for a second layer, and move anything that doesn’t sit right.</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+        <Text style={[ui.body, { flex: 1 }]}>Label any button, hold a bumper for a second layer, and move anything that doesn’t sit right.</Text>
+        <LinkText onPress={() => setFull(true)} testID="paywall-full-screen">Full screen</LinkText>
+      </View>
     </View>,
     <View key="setup" style={{ flex: 1, gap: 10 }}>
       <Text accessibilityRole="header" style={[ui.title, { fontSize: landscape ? 26 : 30, lineHeight: landscape ? 28 : 32 }]}>Couch to game in minutes.</Text>
@@ -109,10 +115,10 @@ export default function Paywall() {
       <Text style={[ui.heading, { fontSize: 17, flexShrink: 1 }]}>{priceLine}</Text>
       {slide < 2 && !active && <Pressable accessibilityRole="button" onPress={() => go(2)} style={{ minHeight: 32, justifyContent: 'center' }}><Text style={[ui.small, { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.link }]}>See all plans</Text></Pressable>}
     </View>
-    <Button disabled={purchase.busy || (!active && !option.available)} onPress={buy} testID="paywall-cta">{purchase.busy ? 'Contacting store…' : cta}</Button>
+    <Button disabled={purchase.busy || retrying} onPress={buy} testID="paywall-cta">{purchase.busy ? 'Contacting store…' : retrying ? 'Checking the store…' : cta}</Button>
     {!!terms && <Text style={[ui.small, { textAlign: landscape ? 'left' : 'center' }]}>{terms}</Text>}
     {!!purchase.error && <Text accessibilityRole="alert" style={ui.error}>{purchase.error}</Text>}
-    {!option.available && !active && <Text style={ui.small}>{purchase.unavailable ? 'Purchases aren’t available in this build yet. Store prices appear here once the store responds.' : 'This plan isn’t available in your store yet.'}</Text>}
+    {!option.available && !active && !purchase.error && <Text style={ui.small}>{purchase.unavailable ? 'Purchases aren’t available in this build yet. Store prices appear here once the store responds.' : 'This plan isn’t available in your store yet.'}</Text>}
     {__DEV__ && !active && <Button ghost compact onPress={() => { purchases.bypass(); leave(); }}>Continue without a plan (development build)</Button>}
     <View style={{ flexDirection: 'row', justifyContent: landscape ? 'space-between' : 'center', gap: 18 }}>
       <LinkText onPress={() => purchases.restore()}>Restore</LinkText>
@@ -141,18 +147,17 @@ export default function Paywall() {
   </SafeAreaView></SafeAreaProvider>;
 }
 
-function LinkText({ children, onPress }) {
-  return <Pressable accessibilityRole="link" onPress={onPress} style={{ minHeight: 32, justifyContent: 'center' }}><Text style={[ui.small, { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.link }]}>{children}</Text></Pressable>;
+/** @param {{ children: any, onPress: () => void, testID?: string }} props */
+function LinkText({ children, onPress, testID }) {
+  return <Pressable accessibilityRole="link" onPress={onPress} testID={testID} style={{ minHeight: 32, justifyContent: 'center' }}><Text style={[ui.small, { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.link }]}>{children}</Text></Pressable>;
 }
 function PreviewCard({ width, onFull }) {
   const w = Math.max(200, width), h = Math.round(w * 340 / 760);
-  return <View style={{ width: w, height: h, borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden' }}>
+  // The whole preview opens full screen; no chip sits on top of a control.
+  return <Pressable accessibilityRole="button" accessibilityLabel="View the controller full screen" onPress={onFull} testID="paywall-preview"
+    style={({ pressed }) => ({ width: w, height: h, borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden', opacity: pressed ? 0.85 : 1 })}>
     <ControllerPreview width={w} height={h} />
-    <Pressable accessibilityRole="button" accessibilityLabel="View the controller full screen" onPress={onFull}
-      style={{ position: 'absolute', right: 8, top: 8, minHeight: 30, paddingHorizontal: 12, borderRadius: 15, backgroundColor: 'rgba(58,58,60,0.96)', justifyContent: 'center' }}>
-      <Text style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: '#F2F2F7' }}>Full screen</Text>
-    </Pressable>
-  </View>;
+  </Pressable>;
 }
 function PlanCard({ option, selected, compact, onPress }) {
   const unit = option.plan === 'yearly' ? 'per year' : option.plan === 'weekly' ? 'per week' : 'one time';

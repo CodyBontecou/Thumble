@@ -1,0 +1,32 @@
+# First run → setup → Pair with the camera denied twice (Android).
+# Prerequisites: a clean install of com.thumble.android (Release APK, or app data cleared
+# with `adb shell pm clear com.thumble.android`, which also resets the camera permission).
+# Side effects: leaves Welcome marked as seen and Camera denied with "don't ask again".
+# Verifies: a first denial keeps Scan and explains it can ask again; a second, permanent
+# denial swaps Scan for Open Settings and says to turn Camera on in Settings.
+version: 2
+requires:
+  platform: android
+steps:
+  - echo: Launch a clean Thumble install. Expect Welcome
+  - launch: com.thumble.android
+  - await: { visible: { id: welcome-start }, timeout: 20000 }
+  - await: { idle: true }
+  - echo: On Welcome. Tap Check my setup; expect the three-lights setup screen
+  - tap: { id: welcome-start }
+  - await: { visible: { text: Scan pairing code }, timeout: 10000 }
+  - await: { idle: true }
+  - tap: { text: Scan pairing code }
+  - await: { visible: { id: com.android.permissioncontroller:id/permission_deny_button }, timeout: 10000 }
+  - echo: Pair asked for the camera. Deny once; expect a prompt to tap Scan again (Android can still ask)
+  - tap: { id: com.android.permissioncontroller:id/permission_deny_button }
+  - await: { text: { in: { id: pair-error }, contains: Tap Scan to allow it }, timeout: 10000 }
+  - assert: { visible: { id: pair-scan } }
+  - echo: Tap Scan and deny again (don't ask again); expect Open Settings to replace Scan
+  - tap: { id: pair-scan }
+  - await: { visible: { id: com.android.permissioncontroller:id/permission_deny_and_dont_ask_again_button }, timeout: 10000 }
+  - tap: { id: com.android.permissioncontroller:id/permission_deny_and_dont_ask_again_button }
+  - await: { visible: { id: pair-open-settings }, timeout: 10000 }
+  - await: { idle: true }
+  - assert: { text: { in: { id: pair-error }, contains: Turn on Camera in Settings } }
+  - assert: { hidden: { id: pair-scan } }

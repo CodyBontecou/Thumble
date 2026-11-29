@@ -11,7 +11,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Scan the QR code on your Mac to pair your controller.",
+          "cameraPermission": "Scan the QR code in Thumble Receiver on your computer to pair your controller.",
           "recordAudioAndroid": false
         }
       ],
