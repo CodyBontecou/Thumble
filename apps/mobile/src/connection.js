@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import native from '../modules/tapping-link';
 import { purchases } from './purchases/store';
 import { Connection } from './connection-core';
+import { secureRecord } from './secure-record';
 
 export const connection = new Connection(native, { beforeConnect: async () => {
   if (Platform.OS === 'android' && Number(Platform.Version) >= 37) {
@@ -24,6 +25,9 @@ connection.pairingStorage = {
     else await SecureStore.deleteItemAsync(pairingKey, secureOptions);
   },
 };
+// Chunked: a full layout exceeds some platforms' per-item keychain size.
+connection.layoutCache = secureRecord('thumble.receiver.last-layout.v1');
+void connection.restoreLastLayout();
 let retry = null, delay = 500;
 function restoreConnection() {
   if (AppState.currentState !== 'active' || retry || connection.snapshot().phase !== 'offline') return;

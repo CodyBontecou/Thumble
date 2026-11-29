@@ -50,6 +50,12 @@ export class Connection {
   layout = { revision: 0, profile: assertProfile(defaultProfile) };
   /** @type {any} A phone-made layout shown while offline, until a computer sends one. */
   preview = null;
+  /** @type {any} The last layout a computer sent; shown while offline so the phone matches the Mac before reconnecting. */
+  lastLayout = null;
+  /** @type {{load: () => Promise<any>, save: (value: any) => Promise<void>} | null} */
+  layoutCache = null;
+  layoutCacheWrite = Promise.resolve();
+  layoutCacheGeneration = 0;
   layoutPending = false;
   view = { phase: 'offline', detail: 'Practice · Computer not connected', rtt: null, chat: false, keysBlocked: false };
   /** @type {{id: string, resolve: (value?: any) => void, reject: (error: Error) => void, timer: ReturnType<typeof setTimeout>} | null} */
@@ -267,7 +273,27 @@ export class Connection {
     this.lastAck = this.now();
     for (const reset of this.resetListeners) reset();
     this.layout = { revision: message.revision, profile };
+    this.saveLastLayout(profile);
     for (const listener of this.profileListeners) listener();
+  }
+  saveLastLayout(profile) {
+    // Reconnects resend the same layout; skip rewriting the keychain then.
+    if (profile && this.lastLayout && JSON.stringify(profile) === JSON.stringify(this.lastLayout)) return;
+    this.lastLayout = profile; ++this.layoutCacheGeneration;
+    this.layoutCacheWrite = this.layoutCacheWrite.catch(() => {}).then(() => this.layoutCache?.save(profile));
+    void this.layoutCacheWrite.catch(() => {});
+  }
+  /** Load the last computer layout for offline display. A phone preview, a newer save or a live layout wins. */
+  async restoreLastLayout() {
+    const generation = this.layoutCacheGeneration;
+    let profile = null;
+    try { await this.layoutCacheWrite.catch(() => {}); const value = await this.layoutCache?.load(); profile = value ? assertProfile(value) : null; }
+    catch { profile = null; }
+    if (!profile || generation !== this.layoutCacheGeneration || this.view.phase === 'connected' || this.preview || this.layout.revision !== 0) return false;
+    this.lastLayout = profile;
+    this.layout = { revision: 0, profile };
+    for (const listener of this.profileListeners) listener();
+    return true;
   }
   acknowledgeLayout(revision) {
     if (!this.layoutPending || revision !== this.layout.revision || this.view.phase !== 'connected') return;
@@ -286,7 +312,7 @@ export class Connection {
     const attempt = ++this.attempt;
     await this.beforeConnect();
     if (attempt !== this.attempt) return;
-    this.disconnect(undefined, { keepPairing: !!invitation.reconnectToken });
+    this.disconnect(undefined, { keepPairing: !!invitation.reconnectToken, keepLastLayout: true });
     this.invitation = invitation; this.sequence = 0;
     this.update({ phase: 'connecting', detail: 'Connecting securely…', rtt: null, chat: false, keysBlocked: false });
     try {
@@ -455,8 +481,8 @@ export class Connection {
     else sent = this.native.send(text);
     if (!sent) this.disconnect('Connection stalled · controls released', { keepPairing: true });
   }
-  disconnect(detail = 'Practice · Computer not connected', { keepLayout = false, keepPairing = false } = {}) {
-    if (!keepPairing) { this.remembered = null; this.savePairing(null); }
+  disconnect(detail = 'Practice · Computer not connected', { keepLayout = false, keepPairing = false, keepLastLayout = false } = {}) {
+    if (!keepPairing) { this.remembered = null; this.savePairing(null); if (!keepLastLayout && this.lastLayout) this.saveLastLayout(null); }
     const connected = this.view.phase === 'connected';
     ++this.attempt;
     // Invalidate the bridge identity before cancelling: queued callbacks from the
@@ -469,7 +495,7 @@ export class Connection {
     this.outbox = []; this.recovering = false;
     this.layoutPending = false;
     this.setAccess(null);
-    this.layout = { revision: 0, profile: assertProfile(keepLayout ? this.layout.profile : this.preview ?? defaultProfile) };
+    this.layout = { revision: 0, profile: assertProfile(keepLayout ? this.layout.profile : this.preview ?? this.lastLayout ?? defaultProfile) };
     for (const listener of this.profileListeners) listener();
     this.lease = null; this.invitation = null; this.state = neutralState(); this.pending.clear();
     this.profilesSupported = false;

@@ -575,3 +575,53 @@ test('WoW binding timeouts and disconnects reject without claiming a handoff', a
   assert.equal(h.connection.bindingRequest, null);
   assert.equal(h.connection.phoneBindingsSupported, false);
 });
+
+test('the last computer layout is shown offline, survives restart, and is cleared when the pairing is forgotten', async () => {
+  const cache = { value: null, writes: 0, async load() { return this.value; }, async save(value) { this.value = value; this.writes++; } };
+  const profile = structuredClone(xboxProfile); profile.id = 'phone-cached'; profile.name = 'My Mac layout';
+  const h = harness(); h.connection.layoutCache = cache;
+  await h.connection.connect(invitation()); h.ready();
+  h.emit('message', { type: 'layout', revision: 3, profile });
+  await h.connection.layoutCacheWrite;
+  assert.equal(cache.value.id, profile.id);
+  h.emit('status', 'The request timed out.');
+  assert.equal(h.connection.snapshot().phase, 'offline');
+  assert.deepEqual([h.connection.profileSnapshot().revision, h.connection.profileSnapshot().profile.id], [0, profile.id]);
+  // Scanning a new QR keeps the cached layout; reconnecting resends the same layout without rewriting the keychain.
+  await h.connection.connect(invitation()); h.ready();
+  h.emit('message', { type: 'layout', revision: 4, profile });
+  await h.connection.layoutCacheWrite;
+  assert.equal(cache.writes, 1);
+
+  const restarted = harness(); restarted.connection.layoutCache = cache;
+  assert.equal(await restarted.connection.restoreLastLayout(), true);
+  assert.deepEqual([restarted.connection.profileSnapshot().revision, restarted.connection.profileSnapshot().profile.id], [0, profile.id]);
+
+  restarted.connection.disconnect();
+  await restarted.connection.layoutCacheWrite;
+  assert.equal(cache.value, null);
+  assert.notEqual(restarted.connection.profileSnapshot().profile.id, profile.id);
+});
+
+test('a phone preview or a live layout wins over a late cached-layout restore, and bad cache data is ignored', async () => {
+  const cached = structuredClone(xboxProfile); cached.id = 'phone-cached';
+  const preview = structuredClone(xboxProfile); preview.id = 'phone-preview';
+  const a = harness(); a.connection.layoutCache = { load: async () => cached, save: async () => {} };
+  a.connection.previewLayout(preview);
+  assert.equal(await a.connection.restoreLastLayout(), false);
+  assert.equal(a.connection.profileSnapshot().profile.id, preview.id);
+
+  let finish; const b = harness(); b.connection.layoutCache = { load: () => new Promise(resolve => finish = resolve), save: async () => {} };
+  const restoring = b.connection.restoreLastLayout();
+  await b.connection.connect(invitation()); b.ready();
+  const live = structuredClone(xboxProfile); live.id = 'live';
+  b.emit('message', { type: 'layout', revision: 1, profile: live });
+  finish(cached);
+  assert.equal(await restoring, false);
+  assert.equal(b.connection.profileSnapshot().profile.id, live.id);
+
+  const c = harness(); const before = c.connection.profileSnapshot();
+  c.connection.layoutCache = { load: async () => ({ id: 'broken' }), save: async () => {} };
+  assert.equal(await c.connection.restoreLastLayout(), false);
+  assert.equal(c.connection.profileSnapshot(), before);
+});
