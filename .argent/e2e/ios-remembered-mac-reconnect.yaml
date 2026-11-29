@@ -1,0 +1,23 @@
+# Remembered-computer reconnect on a physical iPhone or simulator.
+# Prerequisites: Thumble is already paired with a Thumble Receiver that is running
+# on the same Wi-Fi, and the phone is unlocked. Side effects: restarts Thumble;
+# the receiver sees one disconnect and reconnect. No pairing, purchase or layout data changes.
+# Run: argent e2e run ios-remembered-mac-reconnect --platform ios --device <udid>
+version: 2
+requires:
+  platform: ios
+  runtimeKind: mobile
+steps:
+  - echo: "Prerequisite: phone already paired with a running Thumble receiver on the
+      same Wi-Fi. Restart Thumble; expect the controller, then an automatic
+      reconnect without scanning."
+  - launch: com.thumble.ios
+  - await: { visible: { id: controller-landscape }, timeout: 15000 }
+  - await: { idle: true }
+  - tool: await-ui-element
+    args:
+      condition: exists
+      selector:
+        identifier: controller-connection
+        text: Computer connected
+      timeoutMs: 20000
