@@ -46,7 +46,7 @@ export default function WowBindings() {
       const catalog = await connection.requestProfiles();
       if (epoch.current !== attempt) return;
       const active = catalog.profiles.find(item => item.id === layout.profile.id);
-      if (!active) throw Error('Choose a saved controller or use your edited layout on Mac first.');
+      if (!active) throw Error('Choose a saved controller or use your edited layout on your computer first.');
       setReference(active);
       let result = await connection.readBindings();
       let offset = 0;
@@ -113,10 +113,10 @@ export default function WowBindings() {
       <Text style={ui.small}>Type /reload in World of Warcraft to refresh this character’s learned spells and bindings.</Text>
     </View>
     <Button secondary disabled={busy || network.phase !== 'connected'} onPress={() => void refresh()}>{busy ? 'Loading…' : 'Refresh character'}</Button>
-    {network.phase !== 'connected' && <Text style={ui.body}>Connect your Mac to choose World of Warcraft actions.</Text>}
+    {network.phase !== 'connected' && <Text style={ui.body}>Connect your computer to choose World of Warcraft actions.</Text>}
     {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}
     {visibleSent && <View style={ui.card} onLayout={() => list.current?.scrollToOffset({ offset: 0, animated: true })}>
-      <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={ui.heading}>{confirmed ? 'Binding confirmed' : 'Proposal copied to your Mac'}</Text>
+      <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={ui.heading}>{confirmed ? 'Binding confirmed' : 'Proposal copied to your computer'}</Text>
       <Text style={ui.body}>{visibleSent.after}</Text>
       <Text style={ui.body}>{confirmed ? 'The latest World of Warcraft export confirms this action is bound.' : 'In World of Warcraft, open /thumblebridge, paste from the Mac clipboard, click Review pasted plan, then Apply reviewed changes. Type /reload and tap Refresh character here to confirm.'}</Text>
     </View>}

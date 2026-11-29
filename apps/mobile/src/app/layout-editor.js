@@ -4,7 +4,7 @@ import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { randomUUID } from 'expo-crypto';
-import { assertProfile, consolePortProfile, controlDisplay, desktopLabels, modifierPrefix, TouchController, validateLayout, validateProfile, xboxProfile } from '@tapping/controller';
+import { assertProfile, consolePortProfile, controlDisplay, desktopLabels, modifierPrefix, TouchController, layoutIssueText, validateLayout, validateProfile, xboxProfile } from '@tapping/controller';
 import { calibration } from '../calibration';
 import { usesPhoneCalibration } from '../consoleport-sync';
 import { Control } from '../ControllerScreen';
@@ -84,12 +84,7 @@ function LayoutEditor() {
     if (!draft) return [];
     if (!draft.name.trim()) return ['Give this layout a name.'];
     if (!viewport) return validateProfile(draft);
-    return validateLayout(draft, viewport).errors.map(issue => issue.controls
-      .filter(id => id.length > 20)
-      .reduce((message, id) => {
-        const control = draft.controls.find(item => item.id === id);
-        return message.split(id).join(control?.customLabel ?? control?.label ?? id);
-      }, issue.message));
+    return validateLayout(draft, viewport).errors.map(issue => layoutIssueText(issue, draft));
   }, [draft, viewport]);
   // Park the coach card where it hides the fewest controls (ConsolePort keeps
   // its shoulders in the middle). Decided per step so it never jumps mid-drag.
@@ -135,13 +130,13 @@ function LayoutEditor() {
       if (activate) {
         const catalog = await connection.requestProfiles();
         const receiverId = connection.accessSnapshot()?.receiverId;
-        if (!receiverId) throw Error('Reconnect your Mac to identify this receiver.');
+        if (!receiverId) throw Error('Reconnect your computer to identify this receiver.');
         const result = await connection.savePhoneProfile(draft, catalog.activationRevision, macRevisions[receiverId]?.[draft.id] ?? 0);
         const entry = result.profiles.find(item => item.id === draft.id);
         const revisions = { ...macRevisions, [receiverId]: { ...macRevisions[receiverId], [draft.id]: entry.revision } };
         setMacRevisions(revisions);
         await drafts.save({ profile: draft, macRevisions: revisions });
-        setStatus('Active on Mac');
+        setStatus('Active on your computer');
       } else setStatus('Draft saved on this phone');
       setOptionsOpen(false);
     } catch (failure) { setError(failure.message); }
@@ -248,7 +243,7 @@ function LayoutEditor() {
               <Tool label={practice ? 'Edit controls' : 'Practice'} disabled={!!busy || !!validateProfile(draft).length}
                 onPress={() => { setPractice(!practice); setOptionsOpen(false); }} />
               <Tool label="Save draft" disabled={!!busy || !dirty || !!nameError || !!validateProfile(draft).length} onPress={() => void save(false)} />
-              <Tool label="Use on Mac" disabled={!!busy || !!validation.length || network.phase !== 'connected'} onPress={() => void save(true)} />
+              <Tool label="Use on computer" disabled={!!busy || !!validation.length || network.phase !== 'connected'} onPress={() => void save(true)} />
             </View>
             {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}
             <TextInput accessibilityLabel="Layout name" style={styles.input} value={draft.name} maxLength={80} editable={!busy} onChangeText={name => setDraft(current => ({ ...current, name }))} />
@@ -276,7 +271,7 @@ function LayoutEditor() {
       onNext={() => { setTourSmall(false); if (tourStep < 2) setTourStep(tourStep + 1); else void finishTour(); }} onBack={() => { setTourSmall(false); setTourStep(Math.max(0, tourStep - 1)); }}
       onOptions={() => setOptionsOpen(true)} busy={!!busy} invalid={validation.length > 0} />}
     {!dragging && !!(busy || error || savedStatus || validation[0]) && <Text accessibilityLiveRegion="polite" numberOfLines={2}
-      style={[styles.footer, (error || validation.length > 0) && ui.error]}>
+      style={[styles.footer, (error || validation.length > 0) && styles.footerError]}>
       {busy || error || savedStatus || validation[0]}
     </Text>}
   </View>;
@@ -434,6 +429,8 @@ const styles = StyleSheet.create({
   segment: { flexDirection: 'row', gap: 2, padding: 2, borderRadius: 11, borderCurve: 'continuous', backgroundColor: 'rgba(118,118,128,0.24)' },
   segmentOption: { flex: 1, minHeight: 36, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', borderRadius: 9, borderCurve: 'continuous' },
   segmentSelected: { backgroundColor: '#636366' },
+  // The editor is always dark, so its errors use the dark-scheme red in both themes.
+  footerError: { color: '#FF8A80' },
   footer: { position: 'absolute', bottom: 6, alignSelf: 'center', maxWidth: '75%', backgroundColor: 'rgba(58,58,60,0.96)', color: pad.text, fontFamily: fonts.bodyMedium, fontSize: 13, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14, overflow: 'hidden' },
   tour: { position: 'absolute', top: 46, alignSelf: 'center', width: 340, backgroundColor: '#F2F2F7', borderRadius: 14, borderCurve: 'continuous', padding: 12, gap: 4, boxShadow: '0px 10px 26px rgba(0,0,0,0.5)' },
   tourSmall: { width: 'auto', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: 10 },

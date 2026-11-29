@@ -6,7 +6,7 @@ export { builtInProfiles } from './builtin-profiles.js';
 export { parseInvitation, parseReceiverEndpoint } from './pairing.js';
 export { profileSchema } from './profile-schema.js';
 export { modifierPrefix, controlDisplay } from './display.js';
-export { validateLayout, validViewport, layoutLimits } from './layout-quality.js';
+export { validateLayout, validViewport, layoutLimits, layoutControlName, layoutIssueText } from './layout-quality.js';
 
 export { aiControllerGeneratorEnabled } from './features.js';
 export { xboxProfile as defaultProfile } from './xbox-profile.js';

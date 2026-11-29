@@ -37,6 +37,8 @@ export default function ControllerMenu() {
   const online = network.phase === 'connected';
   const displayedProfile = AI_CONTROLLER_GENERATOR_ENABLED && network.phase === 'offline' ? cloudState.selected?.profile ?? layout.profile : layout.profile;
   const plan = planSummary(purchase);
+  const offline = network.phase === 'offline';
+  const needsPlan = purchase.loaded && purchase.status !== 'active';
   function close() { if (router.canGoBack()) router.back(); else router.replace('/'); }
   const items = [
     ['Edit layout', 'Move, resize, add and remap controls', '/layout-editor'],
@@ -53,16 +55,19 @@ export default function ControllerMenu() {
       <Image source={thumbleIcon} style={s.icon} accessible={false} />
       <View style={{ flex: 1 }}><Text style={{ fontFamily: fonts.bodyBold, fontSize: 17, color: colors.text }}>Thumble</Text><Text style={ui.muted}>Inputs released while open</Text></View>
     </View>
-    <View style={s.tile}>
+    {/* Status tiles double as the fix: an offline tile pairs, a missing plan opens plans. */}
+    <Pressable accessibilityRole={offline ? 'button' : undefined} disabled={!offline} testID="menu-connection" onPress={() => router.replace('/pair?scan=1')} style={({ pressed }) => [s.tile, pressed && s.pressed]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={[s.dot, { backgroundColor: online ? colors.ok : network.phase === 'connecting' ? colors.warn : colors.grip }]} />
-        <Text style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: colors.text }}>{online ? `Computer${network.rtt != null ? ` · ${network.rtt} ms` : ' connected'}` : network.phase === 'connecting' ? 'Connecting…' : 'Not connected'}</Text></View>
+        <Text style={{ flex: 1, fontFamily: fonts.bodyBold, fontSize: 14, color: colors.text }}>{online ? `Computer${network.rtt != null ? ` · ${network.rtt} ms` : ' connected'}` : network.phase === 'connecting' ? 'Connecting…' : 'Not connected'}</Text>
+        {offline && <Text style={s.action}>Connect ›</Text>}</View>
       <Text numberOfLines={2} style={ui.muted}>{displayedProfile.name}{network.detail ? ` · ${network.detail}` : ''}</Text>
-    </View>
-    <View style={s.tile}>
-      <Text style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: colors.text }}>{plan.label}</Text>
+    </Pressable>
+    <Pressable accessibilityRole={needsPlan ? 'button' : undefined} disabled={!needsPlan} testID="menu-plan" onPress={() => router.replace('/pro')} style={({ pressed }) => [s.tile, pressed && s.pressed]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ flex: 1, fontFamily: fonts.bodyBold, fontSize: 14, color: colors.text }}>{plan.label}</Text>
+        {needsPlan && <Text style={s.action}>See plans ›</Text>}</View>
       {plan.total > 0 && <Meter filled={plan.filled} total={plan.total} />}
       <Text style={ui.muted}>{plan.detail}</Text>
-    </View>
+    </Pressable>
     <View style={{ flex: landscape ? 1 : 0 }} />
     <Button onPress={close}>Back to your game</Button>
   </View>;
@@ -94,5 +99,7 @@ const s = StyleSheet.create({
   status: { gap: 12 },
   tile: { padding: 12, gap: 6, borderRadius: 14, borderCurve: 'continuous', backgroundColor: colors.surface },
   dot: { width: 8, height: 8, borderRadius: 4 },
+  action: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.link },
+  pressed: { opacity: 0.6 },
   icon: { width: 36, height: 36, borderRadius: 9 },
 });

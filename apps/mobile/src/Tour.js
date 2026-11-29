@@ -108,7 +108,7 @@ export default function Tour({ state, save, connected, connecting, rtt, pill, on
       <Text style={s.p}>Open Thumble Receiver on your Mac, Windows or Linux PC and choose Pair phone. Same Wi-Fi, encrypted, remembered after the first scan. Each light turns green by itself.</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
         <Plain label="Scan pairing code" primary testID="tour-scan" onPress={() => { onRelease(); router.push({ pathname: '/pair', params: { scan: '1' } }); }} />
-        <Plain label="Paste link instead" onPress={() => { onRelease(); router.push('/pair'); }} />
+        <Plain label="Paste link instead" testID="tour-paste" onPress={() => { onRelease(); router.push('/pair'); }} />
       </View>
       <View style={s.r2}><Pressable accessibilityRole="button" testID="tour-later" onPress={finish} hitSlop={8}><Text style={s.skip}>Later — connect from the menu</Text></Pressable><Text style={s.note}>Your layout comes with you</Text></View>
     </View>
@@ -124,7 +124,7 @@ export default function Tour({ state, save, connected, connecting, rtt, pill, on
     <View style={[s.card, { position: 'absolute', top: (spot ? spot.top + spot.height : 60) + 16, left: Math.max(16, (spot?.left ?? 16)), width: 320 }]}>
       <Text style={[s.n, { color: '#1F7A35' }]}>YOU’RE LINKED{rtt != null ? ` · ${rtt} MS` : ''}</Text>
       <Text accessibilityRole="header" style={s.b}>This pill is your connection.</Text>
-      <Text style={s.p}>Tap it to check or reconnect. Everything else lives behind ≡ Menu. Playing World of Warcraft with ConsolePort? Type /reload and your spell names appear on the buttons.</Text>
+      <Text style={s.p}>Tap it to check or reconnect. Everything else lives behind the ••• menu at the top right. Playing World of Warcraft with ConsolePort? Type /reload and your spell names appear on the buttons.</Text>
       {!!sending && <Text accessibilityLiveRegion="polite" style={[s.p, { color: ink, fontFamily: fonts.bodyMedium }]}>{sending}</Text>}
       <View style={s.r2}><Text style={s.note}>Replay any time from the menu</Text><Go label="Start playing" testID="tour-finish" onPress={finish} /></View>
     </View>

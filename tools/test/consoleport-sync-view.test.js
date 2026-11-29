@@ -10,11 +10,11 @@ const view = changes => consolePortSyncView({ online: true, profile, catalog, ..
 
 test('following status requires a connected Mac, enabled bridge and the matching active character profile', () => {
   assert.equal(view({}).title, 'Following ConsolePort');
-  assert.equal(view({ online: false }).title, 'Connect your Mac');
+  assert.equal(view({ online: false }).title, 'Connect your computer');
   assert.equal(view({ error: 'Disconnected during refresh' }).following, false);
   assert.equal(view({ profile: { id: 'xbox-standard' } }).title, 'Another controller is active');
   assert.equal(view({ catalog: { ...catalog, consolePortBridge: { enabled: false } } }).title, 'ConsolePort sync is off');
-  assert.equal(view({ catalog: {} }).title, 'Update your Mac receiver');
+  assert.equal(view({ catalog: {} }).title, 'Update Thumble Receiver');
   assert.equal(view({ catalog: null, loading: true }).title, 'Checking ConsolePort…');
   assert.equal(view({ catalog: { consolePortBridge: { enabled: true } } }).title, 'Waiting for ConsolePort');
 });

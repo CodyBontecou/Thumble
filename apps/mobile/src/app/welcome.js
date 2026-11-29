@@ -30,7 +30,7 @@ export default function WelcomeScreen() {
   </View>;
   const actions = <View style={{ gap: 12, ...(landscape ? { flexDirection: 'row', alignItems: 'center' } : {}) }}>
     <Button disabled={!state.loaded || busy} onPress={() => begin('/connect')} testID="welcome-start">Check my setup</Button>
-    <Button secondary disabled={!state.loaded || busy} onPress={() => begin('/pro?restore=1')}>I already have a plan</Button>
+    <Button secondary disabled={!state.loaded || busy} onPress={() => begin('/pro?restore=1')} testID="welcome-restore">I already have a plan</Button>
   </View>;
   return <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
     <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
@@ -50,7 +50,7 @@ export default function WelcomeScreen() {
       <View style={{ flex: 1 }} />
       <View style={{ gap: 8 }}>
         <Button disabled={!state.loaded || busy} onPress={() => begin('/connect')} testID="welcome-start">Check my setup</Button>
-        <Button secondary disabled={!state.loaded || busy} onPress={() => begin('/pro?restore=1')}>I already have a plan</Button>
+        <Button secondary disabled={!state.loaded || busy} onPress={() => begin('/pro?restore=1')} testID="welcome-restore">I already have a plan</Button>
       </View>
       <Text style={[ui.small, { textAlign: 'center', marginTop: 12 }]}>{footnote}</Text>
     </View>}

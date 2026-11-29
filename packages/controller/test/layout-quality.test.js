@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateLayout, xboxProfile, consolePortProfile, assertProfile } from '../src/index.js';
+import { validateLayout, layoutIssueText, xboxProfile, consolePortProfile, assertProfile } from '../src/index.js';
 import { readFileSync } from 'node:fs';
 
 const viewport = { width: 740, height: 380 };
@@ -45,4 +45,15 @@ test('stick capture is a circle, so unoccupied bounding-box corners do not block
   // With this deliberately wide canvas the circular stick is centered away
   // from the small button, despite overlapping declarative rectangles.
   assert.equal(validateLayout(profile, { width: 1200, height: 400 }).valid, true);
+});
+test('issues read in player language, never internal control ids', () => {
+  const profile = structuredClone(xboxProfile);
+  const stick = profile.controls.find(control => control.id === 'left-stick'), left = profile.controls.find(control => control.id === 'left');
+  left.frame = { ...stick.frame, width: 0.08, height: 0.15 };
+  const texts = validateLayout(profile, { width: 844, height: 390 }).errors.map(issue => layoutIssueText(issue, profile));
+  const overlap = texts.find(text => text.includes('overlaps'));
+  assert.ok(overlap, texts.join('\n'));
+  assert.match(overlap, /Move stick/);
+  assert.match(overlap, /D-pad left/);
+  for (const text of texts) assert.doesNotMatch(text, /left-stick/);
 });
