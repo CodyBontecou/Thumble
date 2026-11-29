@@ -141,7 +141,9 @@ jobs:
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
           "$ANDROID_HOME/emulator/emulator" -version | head -1
           # Fail here, listing every missing library at once, rather than in the boot.
-          if ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" | grep 'not found'; then exit 1; fi
+          # The emulator ships its own libraries under lib64; only system ones can be missing.
+          EMU="$ANDROID_HOME/emulator"
+          if LD_LIBRARY_PATH="$EMU/lib64:$EMU/lib64/qt/lib" ldd "$EMU/qemu/linux-x86_64/qemu-system-x86_64" | grep 'not found'; then exit 1; fi
           "$ANDROID_HOME/emulator/emulator" -accel-check || true
       - name: Boot Android with Argent
         run: |
