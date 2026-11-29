@@ -123,6 +123,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          # The emulator's QEMU links PulseAudio even when muted; the runner image lacks it.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libpulse0
       - run: npm ci --no-audit --no-fund
       - name: Prepare Android test image
         run: |
@@ -137,6 +140,8 @@ jobs:
           # Argent starts `emulator` by name; put the SDK copy on PATH and prove it runs.
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
           "$ANDROID_HOME/emulator/emulator" -version | head -1
+          # Fail here, listing every missing library at once, rather than in the boot.
+          if ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" | grep 'not found'; then exit 1; fi
           "$ANDROID_HOME/emulator/emulator" -accel-check || true
       - name: Boot Android with Argent
         run: |
