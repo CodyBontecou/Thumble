@@ -13,7 +13,13 @@
   - Build numbers 17 and 18 were used up by failed attempts: remote credentials don't work non-interactively, and the lock-hash gate tripped.
   - 1.1.0 (16) is still Waiting for Review (submitted Nov 29) and was left in place. ASC refuses to create 1.1.1 until 1.1.0 clears review.
   - Next steps once it does: create 1.1.1 with a 7-day phased release, attach build 19, add What's New, then `npm run mobile:release -- submit --output build/ios-release-1.1.1 --confirm`.
-- Release notes (both stores): `build/release-notes-1.1.1.txt`.
+- Release notes (both stores):
+
+  > • The controller keeps your computer's layout on screen while the phone is offline.
+  > • Clearer setup and pairing, with help when camera access is off.
+  > • Plan & billing now shows your plan, with Manage and Restore.
+  > • The layout editor tells you when it opened a saved draft.
+  > • Tidier menu, quick links to connect and to plans, and a full-screen preview on Plans.
 
 ## November 13, 2026 — Android review fixes resubmitted
 
