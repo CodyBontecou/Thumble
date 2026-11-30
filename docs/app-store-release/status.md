@@ -1,5 +1,20 @@
 # Mobile production submission status
 
+## November 30, 2026 — 1.1.1 built for both stores
+
+- Source: `release-mobile-1.1.1` ([PR #15](https://github.com/CodyBontecou/Thumble/pull/15)), which is `main` at #14 plus the version bump. Changes: the UX pass (#13), the "Your plan" screen and editor draft notice (#14), and the last computer layout shown while offline.
+- **Android 1.1.1 (11): submitted to production, full rollout.** Released through the Play API on Nov 30 (edit `16839948615218492700`); Play review still applies.
+  - AAB SHA-256 `b06bdf1933885e50fec5ae831774bb7e79a828ae405ba25f1916c2a83e786531`, built locally with EAS from `621516a` (identical to `4853dd3` apart from the lock's root `license` field).
+  - Checks: bundletool validate passes, the JAR signature verifies, gplay preflight reports 0 errors.
+  - A universal APK made from the exact AAB passed two clean-install Release launches and two runs of the setup-before-purchase journey on an emulator.
+  - versionCode 10 was used up by a failed EAS attempt (missing `ANDROID_HOME`).
+- **iOS 1.1.1 (19): uploaded and processed, not submitted.** ASC build `37f75f7f-7101-41d4-b3b4-d05f5f06b55a`, IPA SHA-256 `c59de7a492f36c9b77728e101bf50e12bd68b5df759ec6903d6aa2d7f1572ded`, source `4853dd3`.
+  - `mobile:release prepare` (profile `production-local`) passed: two clean-install Release launches on an iPhone 18 Pro simulator.
+  - Build numbers 17 and 18 were used up by failed attempts: remote credentials don't work non-interactively, and the lock-hash gate tripped.
+  - 1.1.0 (16) is still Waiting for Review (submitted Nov 29) and was left in place. ASC refuses to create 1.1.1 until 1.1.0 clears review.
+  - Next steps once it does: create 1.1.1 with a 7-day phased release, attach build 19, add What's New, then `npm run mobile:release -- submit --output build/ios-release-1.1.1 --confirm`.
+- Release notes (both stores): `build/release-notes-1.1.1.txt`.
+
 ## November 13, 2026 — Android review fixes resubmitted
 
 - **Android 1.1.0 (9): Changes in review.** Play Console confirms the replacement production release and automated quick checks. Changes pass to review after successful checks. Full rollout and managed publishing off retained with explicit owner approval. This is submission, not approval or public availability.
