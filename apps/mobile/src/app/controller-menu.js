@@ -8,22 +8,10 @@ import config from '../../../../config/monetization.json';
 import { connection } from '../connection';
 import { cloud } from '../cloud/store';
 import { purchases } from '../purchases/store';
+import { planSummary } from '../purchases/plan-summary';
 import { onboarding } from '../onboarding';
 import { Button, Meter, Row, colors, fonts, scheme, ui } from '../ui/design';
 import thumbleIcon from '../../assets/icon.png';
-
-const PLAN_NAMES = Object.fromEntries(Object.entries(config.products).map(([key, id]) => [id, key.replace('family', 'Family ').replace(/^./, letter => letter.toUpperCase())]));
-const shortDate = ms => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-
-function planSummary(purchase, now = Date.now()) {
-  if (!purchase.loaded) return { label: 'Checking your plan…', detail: 'Asking the store', filled: 0, total: 0 };
-  if (purchase.status !== 'active') return { label: 'No active plan', detail: 'Choose a plan to send controls to your game.', filled: 0, total: 0 };
-  const name = PLAN_NAMES[purchase.productId] ?? 'Plan';
-  if (!purchase.expiresAt) return { label: `${name} · never expires`, detail: 'Thanks for supporting Thumble.', filled: 0, total: 0 };
-  const left = Math.max(0, Math.ceil((purchase.expiresAt - now) / 86_400_000));
-  if (purchase.inTrial) return { label: `${name} · free trial`, detail: `Trial ends ${shortDate(purchase.expiresAt)}${purchase.willRenew ? ', then your plan starts' : ''}`, filled: Math.max(0, config.trialDays - left), total: config.trialDays };
-  return { label: name, detail: `${purchase.willRenew ? 'Renews' : 'Ends'} ${shortDate(purchase.expiresAt)}`, filled: 0, total: 0 };
-}
 
 export default function ControllerMenu() {
   const network = useSyncExternalStore(connection.subscribe, connection.snapshot);
@@ -36,7 +24,7 @@ export default function ControllerMenu() {
   const landscape = width > height;
   const online = network.phase === 'connected';
   const displayedProfile = AI_CONTROLLER_GENERATOR_ENABLED && network.phase === 'offline' ? cloudState.selected?.profile ?? layout.profile : layout.profile;
-  const plan = planSummary(purchase);
+  const plan = planSummary(purchase, config);
   const offline = network.phase === 'offline';
   const needsPlan = purchase.loaded && purchase.status !== 'active';
   function close() { if (router.canGoBack()) router.back(); else router.replace('/'); }

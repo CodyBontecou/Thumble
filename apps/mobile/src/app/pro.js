@@ -10,7 +10,8 @@ import { setupComplete } from '../onboarding-core';
 import { onboarding } from '../onboarding';
 import { familyAvailable, planOptions } from '../purchases/core';
 import { purchases } from '../purchases/store';
-import { Button, Segmented, colors, fonts, scheme, ui } from '../ui/design';
+import { manageSubscriptionURL, planSummary } from '../purchases/plan-summary';
+import { Button, Meter, Segmented, colors, fonts, scheme, ui } from '../ui/design';
 
 const ios = Platform.OS === 'ios';
 const FEATURES = [
@@ -135,6 +136,9 @@ export default function Paywall() {
     {slides.map((content, index) => <ScrollView key={index} style={{ width: pageWidth || width }} contentContainerStyle={{ paddingRight: landscape ? 4 : 0, flexGrow: 1 }} accessibilityLabel={`${index + 1} of 3`}>{content}</ScrollView>)}
   </ScrollView>;
 
+  // A paying player sees their plan and how to manage it, not the sales carousel.
+  if (active && restore !== '1') return <ActivePlan purchase={purchase} landscape={landscape} onDone={leave} />;
+
   return <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
     <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
     {landscape ? <View style={{ flex: 1, flexDirection: 'row', gap: 20, paddingHorizontal: 20, paddingVertical: 10 }}>
@@ -192,4 +196,34 @@ function FullScreenPreview({ visible, onClose, onStart }) {
       </View>
     </View>
   </Modal>;
+}
+
+function ActivePlan({ purchase, landscape, onDone }) {
+  const plan = planSummary(purchase, config);
+  const manage = manageSubscriptionURL(purchase, Platform.OS);
+  const open = url => { void Linking.openURL(url); };
+  return <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+    <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
+    <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 20, paddingTop: 10, gap: 16, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
+        <Text accessibilityRole="header" style={[ui.title, { flex: 1, fontSize: landscape ? 26 : 30, lineHeight: landscape ? 30 : 34 }]}>Your plan</Text>
+        <Button compact onPress={onDone} testID="plan-done">Done</Button>
+      </View>
+      <View style={[ui.card, { gap: 8 }]} testID="plan-status">
+        <Text style={[ui.heading, { fontSize: 20 }]}>{plan.label}</Text>
+        {plan.total > 0 && <Meter filled={plan.filled} total={plan.total} />}
+        <Text style={ui.body}>{plan.detail}</Text>
+        <Text style={ui.small}>Game input and chat are unlocked.</Text>
+      </View>
+      {!!manage && <Button secondary onPress={() => open(manage)} testID="plan-manage">{Platform.OS === 'ios' ? 'Manage in App Store' : 'Manage in Google Play'}</Button>}
+      {!!purchase.error && <Text accessibilityRole="alert" style={ui.error}>{purchase.error}</Text>}
+      <View style={{ flex: 1 }} />
+      <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 18 }}>
+        <LinkText onPress={() => purchases.restore()} testID="plan-restore">Restore purchases</LinkText>
+        <LinkText onPress={() => open(config.supportURL)}>Help</LinkText>
+        <LinkText onPress={() => open(config.termsURL)}>Terms</LinkText>
+        <LinkText onPress={() => open(config.privacyURL)}>Privacy</LinkText>
+      </View>
+    </ScrollView>
+  </SafeAreaView></SafeAreaProvider>;
 }
