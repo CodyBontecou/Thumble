@@ -58,7 +58,11 @@ function LayoutEditor() {
         const name = `My ${TOUR_PRESETS.find(item => item.id === id)?.name ?? 'Xbox'}`;
         const fresh = { ...newDraft(start), name };
         setDraft(fresh); setBaseline(fresh); setTourStart(fresh); setMacRevisions(record?.macRevisions ?? {});
-      } else if (profile && !validateProfile(profile).length) { const checked = assertProfile(profile); setSaved(checked); setDraft(checked); setMacRevisions(record.macRevisions ?? {}); }
+      } else if (profile && !validateProfile(profile).length) {
+        const checked = assertProfile(profile); setSaved(checked); setDraft(checked); setMacRevisions(record.macRevisions ?? {});
+        // The phone keeps one draft; say so when it isn't the controller on screen.
+        if (checked.id !== initial.profile.id) setStatus(`Editing draft “${checked.name}”, not the controller on screen. Options → Start from active controller.`);
+      }
       else {
         // A draft from an older build may no longer validate; start fresh rather than locking the editor.
         if (profile) setStatus('Your old draft couldn’t be opened, so this starts from your active controller.');
