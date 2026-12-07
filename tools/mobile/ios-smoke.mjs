@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { appIdentity, argentTool, assertJourneyReport, assertSmokeReport, directoryHash, fileHash, readJSON, root, run, sameSource, smokeTest, sourceIdentity, writeJSON } from './common.mjs';
 
-function buildSimulator({ output, target, source, allowDirty }) {
+function buildSimulator({ output, target, source, allowDirty, derivedData = path.join(output, 'derived-data') }) {
   const temporary = allowDirty ? null : mkdtempSync(path.join(os.tmpdir(), 'thumble-simulator-source-'));
   const checkout = temporary ? path.join(temporary, 'source') : root;
   try {
@@ -19,7 +19,6 @@ function buildSimulator({ output, target, source, allowDirty }) {
     const mobile = path.join(checkout, 'apps/mobile');
     run('npx', ['--no-install', 'expo', 'prebuild', '--platform', 'ios', '--no-install'], { cwd: mobile, log: path.join(output, 'prebuild.log') });
     run('pod', ['install'], { cwd: path.join(mobile, 'ios'), log: path.join(output, 'pods.log') });
-    const derivedData = path.join(output, 'derived-data');
     console.log(`Building Release for ${target.name}.`);
     run('xcodebuild', ['-workspace', path.join(mobile, 'ios/Thumble.xcworkspace'), '-scheme', 'Thumble',
       '-configuration', 'Release', '-sdk', 'iphonesimulator', '-destination', `id=${target.udid}`,
@@ -39,7 +38,7 @@ export function smoke(options) {
   finally { rmSync(session, { force: true }); }
 }
 
-function validateLaunch({ output, device, simApp, productionApp, allowDirty = false }, session) {
+function validateLaunch({ output, device, simApp, productionApp, derivedData, allowDirty = false }, session) {
   const source = sourceIdentity(!allowDirty);
   if (simApp && !allowDirty) throw new Error('A prebuilt simulator app is only supported for local QA with --allow-dirty.');
   mkdirSync(output, { recursive: true });
@@ -66,7 +65,7 @@ function validateLaunch({ output, device, simApp, productionApp, allowDirty = fa
   if (!target) throw new Error('No matching iPhone simulator. Install an iOS runtime in Xcode.');
   if (target.state !== 'Booted') argentTool('boot-device', { udid: target.udid, headless: true });
 
-  simApp ??= buildSimulator({ output, target, source, allowDirty });
+  simApp ??= buildSimulator({ output, target, source, allowDirty, derivedData });
 
   // Work on a copy so a production-bundle test cannot alter the build product.
   const installedApp = path.join(output, 'install/Thumble.app');
@@ -117,7 +116,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { values } = parseArgs({ options: {
     output: { type: 'string', default: path.join(root, 'build/mobile-smoke') },
     device: { type: 'string' }, 'sim-app': { type: 'string' }, 'allow-dirty': { type: 'boolean', default: false },
+    // CI on the Mac mini reuses one DerivedData folder across runs; elsewhere it lives in --output.
+    'derived-data': { type: 'string' },
   } });
   smoke({ output: path.resolve(values.output), device: values.device,
-    simApp: values['sim-app'] && path.resolve(values['sim-app']), allowDirty: values['allow-dirty'] });
+    simApp: values['sim-app'] && path.resolve(values['sim-app']), allowDirty: values['allow-dirty'],
+    derivedData: values['derived-data'] && path.resolve(values['derived-data']) });
 }

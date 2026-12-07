@@ -32,8 +32,12 @@ jobs:
   ios-release:
     name: iOS Release launch
     needs: source
-    runs-on: macos-26
-    timeout-minutes: 75
+    # Mac mini self-hosted runner (ci-runner account, no GUI login, no sudo): hosted macOS
+    # queues for hours at times. Public repo, so PRs from forks stay on hosted macOS.
+    # The build is unsigned (CODE_SIGNING_ALLOWED=NO) and nothing is uploaded.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","isolated-mac"]') || 'macos-26' }}
+    # On the mini the job may first wait for a CI slot and a simulator slot.
+    timeout-minutes: 120
     env:
       CI: '1'
       EXPO_NO_TELEMETRY: '1'
@@ -47,26 +51,50 @@ jobs:
           node-version: 22
           cache: npm
       - uses: maxim-lobanov/setup-xcode@v1
+        if: runner.environment != 'self-hosted'
         with:
           xcode-version: latest-stable
-      - name: Prepare Xcode
+      - name: Prepare Xcode (hosted)
+        if: runner.environment != 'self-hosted'
+        run: sudo xcodebuild -runFirstLaunch
+      # The mini's Xcode is already first-launched; select it without sudo.
+      - name: Select Xcode 27.2 (mini)
+        if: runner.environment == 'self-hosted'
+        run: '"$HOME/ci-hooks/select-xcode.sh" 27.2'
+      - name: Record toolchain
         run: |
-          sudo xcodebuild -runFirstLaunch
+          echo "Runner: $RUNNER_NAME ($RUNNER_ENVIRONMENT)"
           xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
       # argent gives its tool server 15 s to start, which a freshly booted simulator
       # can exceed on a busy runner, so start one long-lived server while idle.
+      # Port 0 picks a free port: the mini shares 127.0.0.1 with other users' servers on
+      # the default port 3001. --force replaces a server a cancelled mini run left behind.
       - name: Install pinned simulator tooling and start its server
         run: |
           npm install --global @swmansion/argent@0.32.0
-          argent server start --detach
+          argent server start --detach --force --port 0
           argent server status
       # Cold-booting a simulator on a fresh runner can take longer than the
       # five-minute HTTP limit of `argent run boot-device`, so boot it here and
       # hand the booted device to the smoke test.
-      - name: Boot a dedicated iPhone simulator
+      - name: Boot a dedicated iPhone simulator (hosted)
         id: simulator
+        if: runner.environment != 'self-hosted'
         timeout-minutes: 25
         run: node tools/mobile/ci-simulator.mjs >> "$GITHUB_OUTPUT"
+      # The mini never creates simulators: take a locked, erased one from the machine-wide
+      # device budget. The runner's job-completed hook shuts it down and unlocks it.
+      - name: Reserve and boot a simulator slot (mini)
+        id: slot
+        if: runner.environment == 'self-hosted'
+        timeout-minutes: 60
+        run: |
+          set -euo pipefail
+          "$HOME/ci-hooks/sim-slot.sh" acquire "thumble-${{ github.run_id }}-${{ github.run_attempt }}-ios-release" 45
+          udid=$(sed -n 's/^udid=//p' "$GITHUB_OUTPUT" | tail -1)
+          test -n "$udid"
+          xcrun simctl bootstatus "$udid" -b
       - name: Record available test devices
         run: |
           for attempt in 1 2 3; do
@@ -76,8 +104,14 @@ jobs:
           exit 1
       - name: Build Release and prove two clean-install launches
         env:
-          SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
-        run: npm run mobile:smoke:ios -- --output build/mobile-ci --device "$SIMULATOR_UDID"
+          SIMULATOR_UDID: ${{ steps.slot.outputs.udid || steps.simulator.outputs.udid }}
+        run: |
+          # The mini reuses one DerivedData folder for this job; hosted runs start clean.
+          derived=()
+          if [ "$RUNNER_ENVIRONMENT" = self-hosted ]; then
+            derived=(--derived-data "$HOME/ci-derived/thumble-ios-release")
+          fi
+          npm run mobile:smoke:ios -- --output build/mobile-ci --device "$SIMULATOR_UDID" "${derived[@]}"
       - name: Print the argent tool server log
         if: failure()
         run: argent server logs | tail -200 || true
@@ -85,13 +119,18 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mobile-release-launch-${{ github.sha }}
+          name: mobile-release-launch-${{ github.sha }}-${{ github.run_attempt }}
           path: |
             build/mobile-ci/*.json
             build/mobile-ci/*.log
             build/mobile-ci/screenshots/**
           if-no-files-found: warn
           retention-days: 14
+      - name: Stop the argent server and remove build output (mini)
+        if: always() && runner.environment == 'self-hosted'
+        run: |
+          argent server stop || true
+          rm -rf build
 
   android-release:
     name: Android Release launch
