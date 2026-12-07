@@ -35,7 +35,7 @@ jobs:
     # Mac mini self-hosted runner (ci-runner account, no GUI login, no sudo): hosted macOS
     # queues for hours at times. Public repo, so PRs from forks stay on hosted macOS.
     # The build is unsigned (CODE_SIGNING_ALLOWED=NO) and nothing is uploaded.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","thumble-mini"]') || 'macos-26' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","isolated-mac"]') || 'macos-26' }}
     # On the mini the job may first wait for a CI slot and a simulator slot.
     timeout-minutes: 120
     env:
