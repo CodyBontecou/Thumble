@@ -30,9 +30,9 @@ concurrency:
 
 jobs:
   macos-workspace:
-    # Mac mini self-hosted runner (ci-runner account): hosted macOS queues for hours at
+    # isolated-tech org self-hosted runners (ci-runner account on the Mac mini, later the MacBook too): hosted macOS queues for hours at
     # times. Public repo, so PRs from forks stay on hosted macOS.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","thumble-mini"]') || 'macos-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","isolated-mac"]') || 'macos-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
