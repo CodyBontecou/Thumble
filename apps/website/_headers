@@ -11,3 +11,6 @@
 
 /native.css
   Cache-Control: public, max-age=0, must-revalidate
+
+/pricing.md
+  Link: <https://thumble.io/pricing>; rel="canonical"

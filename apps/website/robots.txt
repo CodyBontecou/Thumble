@@ -1,4 +1,8 @@
 User-agent: *
 Allow: /
+# MCP endpoint: answers 401 without an OAuth token, so it is not a page.
+Disallow: /mcp
+# Cloudflare internals, e.g. the email-obfuscation decoder link.
+Disallow: /cdn-cgi/
 
 Sitemap: https://thumble.io/sitemap.xml
