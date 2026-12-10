@@ -17,7 +17,7 @@
     "jose": "^6.1.0"
   },
   "devDependencies": {
-    "miniflare": "5.20261019.2-beta",
-    "wrangler": "^4.152.0"
+    "miniflare": "5.20261207.1",
+    "wrangler": "^4.172.1"
   }
 }
